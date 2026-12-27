@@ -29,7 +29,7 @@ jobs:
 
       - name: Compile
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_STATIC=ON -DOPENSSL_USE_STATIC_LIBS=TRUE -DCMAKE_EXE_LINKER_FLAGS=-static
           cmake --build build -j4
           mkdir bin
@@ -87,7 +87,7 @@ jobs:
               -DCMAKE_C_COMPILER=$llvm/clang -DCMAKE_C_COMPILER_TARGET=$target
               -DCMAKE_CXX_COMPILER=$llvm/clang++ -DCMAKE_CXX_COMPILER_TARGET=$target
               -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_AR=$llvm/llvm-ar -DCMAKE_RANLIB=$llvm/llvm-ranlib
-              -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+              -DCMAKE_BUILD_TYPE=Release"
             cmake -S json-c -B json-c-build-$arch $cross -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF \
               -DBUILD_APPS=OFF -DDISABLE_EXTRA_LIBS=ON -DCMAKE_INSTALL_PREFIX=$PWD/json-c-$arch
             cmake --build json-c-build-$arch -j4
