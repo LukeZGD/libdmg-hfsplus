@@ -1042,6 +1042,7 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 		size_t i;
 		char type;
 		FILE* staging = NULL;
+		off_t linkSize = 0;
 		if((uint64_t)length - offset < 512 || !tarRead(tarFile, (off_t)offset, block, 512)) return FALSE;
 		for(i = 0; i < 512 && !block[i]; i++) { }
 		if(i == 512) {
@@ -1099,8 +1100,8 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 			offset += 512 + padded;
 			continue;
 		}
-		/* Fail explicitly for hardlinks, sparse files and special files. */
-		if(type != '0' && type != '2' && type != '5') return FALSE;
+		/* Hard links become copies of their target; sparse and special files fail. */
+		if(type != '0' && type != '1' && type != '2' && type != '5') return FALSE;
 		/* PAX overrides: per-entry x wins over global g. */
 		if(paxGlobal.haveSize) size = paxGlobal.size;
 		if(paxPending.haveSize) size = paxPending.size;
@@ -1114,7 +1115,7 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 		padded = size + ((512 - size % 512) % 512);
 		if(padded < size || padded > (uint64_t)length - offset - 512) return FALSE;
 		if(type != '0' && size) return FALSE;
-		if(haveLink && type != '2') return FALSE;
+		if(haveLink && type != '1' && type != '2') return FALSE;
 		tarString(name, block, 100);
 		if(!haveName && !memcmp(block + 257, "ustar\0", 6) && block[345]) {
 			char prefix[156], base[101];
@@ -1134,7 +1135,7 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 		memset(&paxPending, 0, sizeof(paxPending));
 		sawEntry = TRUE;
 		if(!name[0] || !tarPath(name) || (!name[0] && type != '5') ||
-		   (type == '2' && !target[0])) return FALSE;
+		   (type == '2' && !target[0]) || (type == '1' && (!tarPath(target) || !target[0]))) return FALSE;
 		if(!extract) {
 			HFSPlusCatalogRecord* existing;
 			if(!tarCheckParents(name, volume)) {
@@ -1149,7 +1150,7 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 					free(existing);
 					return FALSE;
 				}
-				if(existing->recordType == kHFSPlusFileRecord && (type == '0' || type == '2')) {
+				if(existing->recordType == kHFSPlusFileRecord && type != '5') {
 					HFSPlusCatalogFile* file = (HFSPlusCatalogFile*)existing;
 					credit += (uint64_t)file->dataFork.totalBlocks + file->resourceFork.totalBlocks;
 				}
@@ -1157,12 +1158,38 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 			}
 			if(blockSize != 0) {
 				uint64_t footprint = (type == '2') ? strlen(target) : ((type == '0') ? size : 0);
+				if(type == '1') {
+					HFSPlusCatalogRecord* source = getRecordFromPath3(target, volume, NULL, NULL, FALSE, FALSE, kHFSRootFolderID);
+					if(source && source->recordType == kHFSPlusFileRecord)
+						footprint = ((HFSPlusCatalogFile*)source)->dataFork.logicalSize;
+					free(source);
+				}
 				needed += (footprint + blockSize - 1) / blockSize;
 			}
 		}
 		if(extract && type == '0') {
 			staging = tmpfile();
 			if(!staging) return FALSE;
+		}
+		if(extract && type == '1') {
+			HFSPlusCatalogRecord* source = getRecordFromPath3(target, volume, NULL, NULL, FALSE, FALSE, kHFSRootFolderID);
+			AbstractFile* copy = NULL;
+			if(!source || source->recordType != kHFSPlusFileRecord ||
+			   (((HFSPlusCatalogFile*)source)->permissions.fileMode & S_IFMT) == S_IFLNK ||
+			   !(staging = tmpfile()) || !(copy = createAbstractFileFromFile(staging))) {
+				fprintf(stderr, "untar: hard link target %s of %s is not a file\n", target, name);
+				free(source);
+				if(staging) fclose(staging);
+				return FALSE;
+			}
+			writeToFile((HFSPlusCatalogFile*)source, copy, volume);
+			free(copy);
+			free(source);
+			linkSize = ftello(staging);
+			if(linkSize < 0 || fflush(staging) || fseeko(staging, 0, SEEK_SET)) {
+				fclose(staging);
+				return FALSE;
+			}
 		}
 		for(pos = 0; pos < size;) {
 			size_t count = size - pos > sizeof(buffer) ? sizeof(buffer) : (size_t)(size - pos);
@@ -1177,7 +1204,8 @@ static int tarPass(Volume* volume, AbstractFile* tarFile, int extract) {
 			fclose(staging);
 			return FALSE;
 		}
-		if(extract && name[0] && !tarExtract(volume, name, target, type, mode, uid, gid, mtime, staging, (off_t)size)) {
+		if(extract && name[0] && !tarExtract(volume, name, target, type == '1' ? '0' : type, mode, uid, gid, mtime, staging,
+		                                     type == '1' ? linkSize : (off_t)size)) {
 			fprintf(stderr, "untar: cannot extract %s\n", name);
 			if(staging) fclose(staging);
 			return FALSE;
