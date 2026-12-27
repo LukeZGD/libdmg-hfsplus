@@ -525,7 +525,7 @@ int cmd_grow(Volume* volume, int argc, const char *argv[]) {
 		return 1;
 	}
 
-	printf("grew volume: %" PRIu64 "\n", newSize);
+	printf("grew volume: %" PRIu64 "\n", (uint64_t)volume->volumeHeader->totalBlocks * volume->volumeHeader->blockSize);
 	return 0;
 }
 

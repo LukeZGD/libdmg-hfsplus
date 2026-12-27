@@ -221,7 +221,7 @@ int grow_hfs(Volume* volume, uint64_t newSize) {
 	}
 
 	/* grow backing store size */
-	ASSERT(WRITE(volume->image, newSize - 1, 1, &zero), "WRITE");
+	ASSERT(WRITE(volume->image, (uint64_t)newBlocks * volume->volumeHeader->blockSize - 1, 1, &zero), "WRITE");
 
 	/* write new volume information */
 	volume->volumeHeader->totalBlocks = newBlocks;
