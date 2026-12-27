@@ -176,7 +176,7 @@ int buildDmg(AbstractFile* abstractIn, AbstractFile* abstractOut) {
 	myNSiz->blockChecksum2 = uncompressedToken.block;
 	myNSiz->partitionNumber = 2;
 	myNSiz->version = 6;
-	myNSiz->bytes = (volumeHeader->totalBlocks - volumeHeader->freeBlocks) * volumeHeader->blockSize;
+	myNSiz->bytes = (uint64_t)(volumeHeader->totalBlocks - volumeHeader->freeBlocks) * volumeHeader->blockSize;
 	myNSiz->modifyDate = volumeHeader->modifyDate;
 	myNSiz->volumeSignature = volumeHeader->signature;
 	myNSiz->sha1Digest = (unsigned char *)malloc(20);

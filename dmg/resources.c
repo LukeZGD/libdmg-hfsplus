@@ -210,11 +210,11 @@ static char* getXMLString(char** location) {
   return toReturn;
 }
 
-static uint32_t getXMLInteger(char** location) {
+static int64_t getXMLInteger(char** location) {
   char* curLoc;
   char* tagEnd;
   char* buffer;
-  uint32_t toReturn;
+  int64_t toReturn;
   size_t strLen;
 
   curLoc = *location;
@@ -233,7 +233,7 @@ static uint32_t getXMLInteger(char** location) {
 
   curLoc = tagEnd + sizeof("</integer>") - 1;
 
-  sscanf(buffer, "%d", (int32_t*)(&toReturn));
+  toReturn = strtoll(buffer, NULL, 10);
 
   free(buffer);
 
@@ -402,7 +402,7 @@ static void writeNSizResource(NSizResource* data, char* buffer) {
   sprintf(itemBuffer, "\t<key>block-checksum-2</key>\n\t<integer>%d</integer>\n", (int32_t)(data->blockChecksum2));
   strcat(buffer, itemBuffer);
   if(data->isVolume) {
-    sprintf(itemBuffer, "\t<key>bytes</key>\n\t<integer>%d</integer>\n", (int32_t)(data->bytes));
+    sprintf(itemBuffer, "\t<key>bytes</key>\n\t<integer>%llu</integer>\n", (unsigned long long)data->bytes);
     strcat(buffer, itemBuffer);
     sprintf(itemBuffer, "\t<key>date</key>\n\t<integer>%d</integer>\n", (int32_t)(data->modifyDate));
     strcat(buffer, itemBuffer);
@@ -412,7 +412,7 @@ static void writeNSizResource(NSizResource* data, char* buffer) {
   sprintf(itemBuffer, "\t<key>version</key>\n\t<integer>%d</integer>\n", (int32_t)(data->version));
   strcat(buffer, itemBuffer);
   if(data->isVolume) {
-    sprintf(itemBuffer, "\t<key>bytes</key>\n\t<integer>%d</integer>\n", (int32_t)(data->volumeSignature));
+    sprintf(itemBuffer, "\t<key>volume-signature</key>\n\t<integer>%d</integer>\n", (int32_t)(data->volumeSignature));
     strcat(buffer, itemBuffer);
   }
   strcat(buffer, plistFooter);
@@ -451,7 +451,7 @@ NSizResource* readNSiz(ResourceKey* resources) {
 
     if(curNSiz->isVolume) {
       printf("has SHA1:\t\t%d\n", curNSiz->sha1Digest != NULL);
-      printf("bytes:\t\t\t0x%x\n", curNSiz->bytes);
+      printf("bytes:\t\t\t0x%llx\n", (unsigned long long)curNSiz->bytes);
       modifyDate = APPLE_TO_UNIX_TIME(curNSiz->modifyDate);
       printf("date:\t\t\t%s", ctime((time_t*)(&modifyDate)));
       printf("volume-signature:\t0x%x\n", curNSiz->volumeSignature);

@@ -134,7 +134,7 @@ typedef struct NSizResource {
 	char isVolume;
 	unsigned char* sha1Digest;
 	uint32_t blockChecksum2;
-	uint32_t bytes;
+	uint64_t bytes;
 	uint32_t modifyDate;
 	uint32_t partitionNumber;
 	uint32_t version;
