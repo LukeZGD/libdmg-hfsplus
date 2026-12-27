@@ -88,7 +88,12 @@ void cmd_cat(Volume* volume, int argc, const char *argv[]) {
 		else
 			printf("Not a file\n");
 	} else {
-		printf("No such file or directory\n");
+		char target[1024];
+		record = getRecordFromPath3(argv[1], volume, NULL, NULL, TRUE, FALSE, kHFSRootFolderID);
+		if(isSymlinkRecord(record) && readSymlinkTarget(volume, (HFSPlusCatalogFile*)record, target, sizeof(target)))
+			fprintf(stderr, "%s: dangling symlink -> %s\n", argv[1], target);
+		else
+			printf("No such file or directory\n");
 	}
 
 	free(record);
@@ -104,14 +109,28 @@ void cmd_extract(Volume* volume, int argc, const char *argv[]) {
 		return;
 	}
 
+	record = getRecordFromPath3(argv[1], volume, NULL, NULL, TRUE, FALSE, kHFSRootFolderID);
+
+	if(isSymlinkRecord(record)) {
+		char target[1024];
+		if(!readSymlinkTarget(volume, (HFSPlusCatalogFile*)record, target, sizeof(target))) {
+			printf("cannot read symlink\n");
+		} else {
+			unlink(argv[2]);
+			if(symlink(target, argv[2]) != 0)
+				printf("cannot create symlink\n");
+		}
+		free(record);
+		return;
+	}
+
 	outFile = createAbstractFileFromFile(fopen(argv[2], "wb"));
 
 	if(outFile == NULL) {
 		printf("cannot create file\n");
+		free(record);
 		return;
 	}
-
-	record = getRecordFromPath(argv[1], volume, NULL, NULL);
 
 	if(record != NULL) {
 		if(record->recordType == kHFSPlusFileRecord)
@@ -123,6 +142,26 @@ void cmd_extract(Volume* volume, int argc, const char *argv[]) {
 	}
 
 	outFile->close(outFile);
+	free(record);
+}
+
+void cmd_readlink(Volume* volume, int argc, const char *argv[]) {
+	HFSPlusCatalogRecord* record;
+	char target[1024];
+
+	if(argc < 2) {
+		printf("Not enough arguments\n");
+		return;
+	}
+	record = getRecordFromPath3(argv[1], volume, NULL, NULL, TRUE, FALSE, kHFSRootFolderID);
+	if(record == NULL)
+		printf("No such file or directory\n");
+	else if(!isSymlinkRecord(record))
+		printf("Not a symlink\n");
+	else if(!readSymlinkTarget(volume, (HFSPlusCatalogFile*)record, target, sizeof(target)))
+		printf("cannot read symlink\n");
+	else
+		printf("%s\n", target);
 	free(record);
 }
 
@@ -584,9 +623,10 @@ int main(int argc, const char *argv[]) {
 	}
 
 	if(argc < 3) {
-		printf("usage: %s <image-file> (-k <key>) <create|verify|volname|capacity|ls|cat|tar|untar|mv|symlink|mkdir|add|rm|chmod|chown|extract|extractall|rmall|addall|grow|shrink|fit|getattr|debug> <arguments>\n", argv[0]);
+		printf("usage: %s <image-file> (-k <key>) <create|verify|volname|capacity|ls|cat|readlink|tar|untar|mv|symlink|mkdir|add|rm|chmod|chown|extract|extractall|rmall|addall|grow|shrink|fit|getattr|debug> <arguments>\n", argv[0]);
 		printf("  (-k <key>): decrypt a FileVault image before opening it\n");
 		printf("  bare HFS+/HFSX and UDIF (DMG) images are detected by content; UDIF images are read-only\n");
+		printf("  extract <vol-path> <out>: writes a symlink as a symlink; readlink <vol-path> prints its target\n");
 		printf("  capacity: print the UDIF uncompressed disk capacity in bytes (koly trailer)\n");
 		printf("  tar <vol-path> <archive.tar[.gz]|->: archive a subtree (ustar; \"/\" for the full filesystem; .gz suffix writes gzip)\n");
 		printf("  create <size> [-n ASCII-name] [-s|-i] [-b blocksize]: fresh bare HFS+/HFSX\n");
@@ -637,6 +677,8 @@ int main(int argc, const char *argv[]) {
 			cmd_chmod(volume, argc - 2, argv + 2);
 		} else if(strcmp(argv[2], "chown") == 0) {
 			cmd_chown(volume, argc - 2, argv + 2);
+		} else if(strcmp(argv[2], "readlink") == 0) {
+			cmd_readlink(volume, argc - 2, argv + 2);
 		} else if(strcmp(argv[2], "extract") == 0) {
 			cmd_extract(volume, argc - 2, argv + 2);
 		} else if(strcmp(argv[2], "extractall") == 0) {

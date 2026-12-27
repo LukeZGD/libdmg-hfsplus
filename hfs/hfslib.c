@@ -6,6 +6,7 @@
 #include "common.h"
 #include <hfs/hfsplus.h>
 #include <hfs/hfscompress.h>
+#include <hfs/hfslib.h>
 #include "abstractfile.h"
 #include <sys/stat.h>
 #include <inttypes.h>
@@ -483,6 +484,17 @@ void extractAllInFolder(HFSCatalogNodeID folderID, Volume* volume) {
 			ASSERT(chdir(name) == 0, "chdir");
 			extractAllInFolder(folder->folderID, volume);
 			ASSERT(chdir(cwd) == 0, "chdir");
+		} else if(isSymlinkRecord(list->record)) {
+			char target[1024];
+			file = (HFSPlusCatalogFile*)list->record;
+			if(readSymlinkTarget(volume, file, target, sizeof(target))) {
+				printf("symlink: %s -> %s\n", name, target);
+				unlink(name);
+				if(symlink(target, name) != 0)
+					printf("WARNING: cannot create symlink %s\n", name);
+			} else {
+				printf("WARNING: cannot read symlink %s\n", name);
+			}
 		} else if(list->record->recordType == kHFSPlusFileRecord) {
 			printf("file: %s\n", name);
 			file = (HFSPlusCatalogFile*)list->record;
@@ -1423,7 +1435,12 @@ static int tarFileContent(Volume* volume, HFSPlusCatalogFile* file, uint64_t log
 	return ok;
 }
 
-static int tarSymlinkTarget(Volume* volume, HFSPlusCatalogFile* file, char* target, size_t capacity) {
+int isSymlinkRecord(HFSPlusCatalogRecord* record) {
+	return record != NULL && record->recordType == kHFSPlusFileRecord &&
+		(((HFSPlusCatalogFile*)record)->permissions.fileMode & S_IFMT) == S_IFLNK;
+}
+
+int readSymlinkTarget(Volume* volume, HFSPlusCatalogFile* file, char* target, size_t capacity) {
 	io_func* io;
 	uint64_t size = file->dataFork.logicalSize;
 	int ok;
@@ -1475,7 +1492,7 @@ static int tarWalkEntry(Volume* volume, CatalogRecordList* list, const char* pre
 		HFSPlusCatalogFile* file = (HFSPlusCatalogFile*)list->record;
 		if((file->permissions.fileMode & S_IFMT) == S_IFLNK) {
 			char target[1024];
-			ok = tarSymlinkTarget(volume, file, target, sizeof(target));
+			ok = readSymlinkTarget(volume, file, target, sizeof(target));
 			if(ok) {
 				ok = tarEntry(out, entry, file->permissions.fileMode, file->permissions.ownerID, file->permissions.groupID,
 					0, APPLE_TO_UNIX_TIME(file->contentModDate), '2', target);
@@ -1583,7 +1600,7 @@ int hfs_tar_checked(Volume* volume, const char* path, AbstractFile* output) {
 			ok = FALSE;
 		} else if((file->permissions.fileMode & S_IFMT) == S_IFLNK) {
 			char target[1024];
-			ok = tarSymlinkTarget(volume, file, target, sizeof(target));
+			ok = readSymlinkTarget(volume, file, target, sizeof(target));
 			if(ok) {
 				ok = tarEntry(output, prefix, file->permissions.fileMode, file->permissions.ownerID,
 					file->permissions.groupID, 0, APPLE_TO_UNIX_TIME(file->contentModDate), '2', target);

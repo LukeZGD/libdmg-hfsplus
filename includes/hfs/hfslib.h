@@ -14,6 +14,9 @@ extern "C" {
 	void addAllInFolder(HFSCatalogNodeID folderID, Volume* volume, const char* parentName);
 	void addall_hfs(Volume* volume, const char* dirToMerge, const char* dest);
 	void extractAllInFolder(HFSCatalogNodeID folderID, Volume* volume);
+	int isSymlinkRecord(HFSPlusCatalogRecord* record);
+	/* Reads a symlink's target into a NUL-terminated buffer; FALSE if empty, too long or unreadable. */
+	int readSymlinkTarget(Volume* volume, HFSPlusCatalogFile* file, char* target, size_t capacity);
 	int copyAcrossVolumes(Volume* volume1, Volume* volume2, char* path1, char* path2);
 
 	/* Extracts regular files, directories and symlinks from V7/USTAR/GNU/PAX tar.
