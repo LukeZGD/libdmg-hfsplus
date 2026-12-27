@@ -4,7 +4,30 @@
 #define _GNU_SOURCE
 #include <hfs/hfsplus.h>
 #include <json-c/json.h>
+#ifdef __APPLE__
+/* CommonCrypto stand-ins for the OpenSSL SHA-256 calls below */
+#include <CommonCrypto/CommonDigest.h>
+#include <stdlib.h>
+#define EVP_MAX_MD_SIZE CC_SHA256_DIGEST_LENGTH
+#define EVP_sha256() NULL
+typedef CC_SHA256_CTX EVP_MD_CTX;
+static EVP_MD_CTX* EVP_MD_CTX_new(void) { return malloc(sizeof(EVP_MD_CTX)); }
+static void EVP_MD_CTX_free(EVP_MD_CTX* c) { free(c); }
+static int EVP_DigestInit_ex(EVP_MD_CTX* c, const void* md, void* e) { (void)md; (void)e; return CC_SHA256_Init(c); }
+static int EVP_DigestUpdate(EVP_MD_CTX* c, const void* p, size_t n) {
+    for(const unsigned char* b = p; n; ) {
+        CC_LONG part = n > 0x40000000 ? 0x40000000 : (CC_LONG)n;
+        CC_SHA256_Update(c, b, part); b += part; n -= part;
+    }
+    return 1;
+}
+static int EVP_DigestFinal_ex(EVP_MD_CTX* c, unsigned char* d, unsigned int* l) { if(l) *l = CC_SHA256_DIGEST_LENGTH; return CC_SHA256_Final(d, c); }
+static int EVP_Digest(const void* p, size_t n, unsigned char* d, unsigned int* l, const void* md, void* e) {
+    EVP_MD_CTX c; EVP_DigestInit_ex(&c, md, e); EVP_DigestUpdate(&c, p, n); return EVP_DigestFinal_ex(&c, d, l);
+}
+#else
 #include <openssl/evp.h>
+#endif
 #include <zlib.h>
 #include "lzfse.h"
 #define insert lzfse_insert_bits

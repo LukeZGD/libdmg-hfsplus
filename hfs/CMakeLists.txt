@@ -20,7 +20,9 @@ target_link_libraries(hfs common hfs_lzfse ${ZLIB_LIBRARIES})
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(JSONC REQUIRED json-c)
-find_package(OpenSSL REQUIRED)
+IF(NOT APPLE)
+	find_package(OpenSSL REQUIRED)
+ENDIF()
 find_package(Iconv REQUIRED)
 include_directories(${JSONC_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR} ${Iconv_INCLUDE_DIRS})
 
