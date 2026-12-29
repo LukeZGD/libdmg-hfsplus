@@ -103,10 +103,18 @@ void cmd_cat(Volume* volume, int argc, const char *argv[]) {
 void cmd_extract(Volume* volume, int argc, const char *argv[]) {
 	HFSPlusCatalogRecord* record;
 	AbstractFile *outFile;
+	const char *outName;
 
-	if(argc < 3) {
+	if(argc < 2) {
 		printf("Not enough arguments\n");
 		return;
+	}
+
+	if(argc > 2) {
+		outName = argv[2];
+	} else {
+		outName = strrchr(argv[1], '/');
+		outName = outName ? outName + 1 : argv[1];
 	}
 
 	record = getRecordFromPath3(argv[1], volume, NULL, NULL, TRUE, FALSE, kHFSRootFolderID);
@@ -116,15 +124,15 @@ void cmd_extract(Volume* volume, int argc, const char *argv[]) {
 		if(!readSymlinkTarget(volume, (HFSPlusCatalogFile*)record, target, sizeof(target))) {
 			printf("cannot read symlink\n");
 		} else {
-			unlink(argv[2]);
-			if(symlink(target, argv[2]) != 0)
+			unlink(outName);
+			if(symlink(target, outName) != 0)
 				printf("cannot create symlink\n");
 		}
 		free(record);
 		return;
 	}
 
-	outFile = createAbstractFileFromFile(fopen(argv[2], "wb"));
+	outFile = createAbstractFileFromFile(fopen(outName, "wb"));
 
 	if(outFile == NULL) {
 		printf("cannot create file\n");
@@ -626,7 +634,7 @@ int main(int argc, const char *argv[]) {
 		printf("usage: %s <image-file> (-k <key>) <create|verify|volname|capacity|ls|cat|readlink|tar|untar|mv|symlink|mkdir|add|rm|chmod|chown|extract|extractall|rmall|addall|grow|shrink|fit|getattr|debug> <arguments>\n", argv[0]);
 		printf("  (-k <key>): decrypt a FileVault image before opening it\n");
 		printf("  bare HFS+/HFSX and UDIF (DMG) images are detected by content; UDIF images are read-only\n");
-		printf("  extract <vol-path> <out>: writes a symlink as a symlink; readlink <vol-path> prints its target\n");
+		printf("  extract <vol-path> [out]: writes a symlink as a symlink; readlink <vol-path> prints its target\n");
 		printf("  capacity: print the UDIF uncompressed disk capacity in bytes (koly trailer)\n");
 		printf("  tar <vol-path> <archive.tar[.gz]|->: archive a subtree (ustar; \"/\" for the full filesystem; .gz suffix writes gzip)\n");
 		printf("  create <size> [-n ASCII-name] [-s|-i] [-b blocksize]: fresh bare HFS+/HFSX\n");
