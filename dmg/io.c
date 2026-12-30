@@ -8,6 +8,7 @@
 #include <inttypes.h>
 
 #define SECTORS_AT_A_TIME 0x800
+#define PROGRESS_INTERVAL 100
 
 BLKXTable* insertBLKX(AbstractFile* out, AbstractFile* in, uint32_t firstSectorNumber, uint32_t numSectors, uint32_t blocksDescriptor,
 			uint32_t checksumType, ChecksumFunc uncompressedChk, void* uncompressedChkToken, ChecksumFunc compressedChk,
@@ -73,7 +74,10 @@ BLKXTable* insertBLKX(AbstractFile* out, AbstractFile* in, uint32_t firstSectorN
 		strm.zfree = Z_NULL;
 		strm.opaque = Z_NULL;
 
-		printf("run %d: sectors=%" PRId64 ", left=%d\n", curRun, blkx->runs[curRun].sectorCount, numSectors);
+		if(curRun % PROGRESS_INTERVAL == 0) {
+			printf("run %d: sectors=%" PRId64 ", left=%d\n", curRun, blkx->runs[curRun].sectorCount, numSectors);
+			fflush(stdout);
+		}
 
 		ASSERT(deflateInit(&strm, Z_DEFAULT_COMPRESSION) == Z_OK, "deflateInit");
 
@@ -180,7 +184,10 @@ void extractBLKX(AbstractFile* in, AbstractFile* out, BLKXTable* blkx) {
 			continue;
 		}
 
-		printf("run %d: start=%" PRId64 " sectors=%" PRId64 ", length=%" PRId64 ", fileOffset=0x%" PRIx64 "\n", i, initialOffset + (blkx->runs[i].sectorStart * SECTOR_SIZE), blkx->runs[i].sectorCount, blkx->runs[i].compLength, blkx->runs[i].compOffset);
+		if(i % PROGRESS_INTERVAL == 0) {
+			printf("run %d: start=%" PRId64 " sectors=%" PRId64 ", length=%" PRId64 ", fileOffset=0x%" PRIx64 "\n", i, initialOffset + (blkx->runs[i].sectorStart * SECTOR_SIZE), blkx->runs[i].sectorCount, blkx->runs[i].compLength, blkx->runs[i].compOffset);
+			fflush(stdout);
+		}
 
 		switch(blkx->runs[i].type) {
 		        case BLOCK_ADC:
