@@ -7,7 +7,7 @@
 #include <dmg/adc.h>
 #include <inttypes.h>
 
-#define SECTORS_AT_A_TIME 0x800
+#define SECTORS_AT_A_TIME 0x200
 #define PROGRESS_INTERVAL 100
 
 BLKXTable* insertBLKX(AbstractFile* out, AbstractFile* in, uint32_t firstSectorNumber, uint32_t numSectors, uint32_t blocksDescriptor,
